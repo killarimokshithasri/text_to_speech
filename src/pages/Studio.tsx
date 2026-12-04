@@ -815,14 +815,14 @@ export default function Studio() {
                 {job.status === 'completed' ? 'Generation complete' : jobRunning ? 'Generating audio' : `Job ${job.status}`}
               </h2>
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {job.completedChunks}/{job.totalChunks} chunks · {Math.round(job.progress * 100)}%
+                {job.completedChunks}/{job.totalChunks} chunks · {Math.min(100, Math.round(job.progress))}%
               </span>
             </div>
 
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-brand-500 via-blue-500 to-cyan-400 transition-all duration-500"
-                style={{ width: `${Math.max(3, Math.round(job.progress * 100))}%` }}
+                style={{ width: `${Math.max(3, Math.min(100, Math.round(job.progress)))}%` }}
               />
             </div>
 
