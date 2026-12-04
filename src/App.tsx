@@ -30,7 +30,9 @@ interface SessionValue {
   guestEnabled: boolean;
   googleEnabled: boolean;
   refresh: () => Promise<void>;
+  refreshQuota: () => Promise<void>;
   setQuota: (quota: Quota) => void;
+  setUser: (user: SessionUser | null) => void;
   signOut: () => Promise<void>;
 }
 
@@ -41,7 +43,9 @@ const SessionContext = createContext<SessionValue>({
   guestEnabled: true,
   googleEnabled: false,
   refresh: async () => {},
+  refreshQuota: async () => {},
   setQuota: () => {},
+  setUser: () => {},
   signOut: async () => {},
 });
 
@@ -137,7 +141,9 @@ export default function App() {
       guestEnabled,
       googleEnabled,
       refresh,
+      refreshQuota: refresh,
       setQuota: setQuotaState,
+      setUser,
       signOut,
     }),
     [user, quota, loading, guestEnabled, googleEnabled, refresh, signOut],
