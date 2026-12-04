@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { requireAuth, type AuthedRequest } from '../auth';
 import { db, persist } from '../db';
 import { AUDIO_MIME, deleteAudioFiles, resolveAudioPath, safeFilename } from '../audio/files';
@@ -55,7 +55,8 @@ router.get('/:id', requireAuth, (req: AuthedRequest, res) => {
   res.json({ audio: present(audio) });
 });
 
-router.get('/:id/:mode(file|download)/:format', requireAuth, (req: AuthedRequest, res) => {
+function serveAudio(mode: 'file' | 'download') {
+  return (req: AuthedRequest, res: Response) => {
   const audio = owned(req);
   if (!audio) {
     res.status(404).json({ error: 'Audio not found.' });
@@ -79,14 +80,20 @@ router.get('/:id/:mode(file|download)/:format', requireAuth, (req: AuthedRequest
 
   res.setHeader('Content-Type', AUDIO_MIME[format] ?? 'application/octet-stream');
   res.setHeader('Cache-Control', 'private, max-age=3600');
-  if (req.params.mode === 'download') {
+  if (mode === 'download') {
     const filename = safeFilename(audio.title, format);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`);
   } else {
     res.setHeader('Content-Disposition', 'inline');
   }
   res.sendFile(absolute);
-});
+  };
+}
+
+// Express 5 (path-to-regexp v8) no longer accepts `(a|b)` groups in paths, so the
+// two access modes are registered explicitly instead of as one optional segment.
+router.get('/:id/file/:format', requireAuth, serveAudio('file'));
+router.get('/:id/download/:format', requireAuth, serveAudio('download'));
 
 router.delete('/:id', requireAuth, (req: AuthedRequest, res) => {
   const audio = owned(req);
