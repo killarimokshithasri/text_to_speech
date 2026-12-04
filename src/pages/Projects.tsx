@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, formatDate, formatDuration, type Folder, type ProjectSummary } from '../lib/api';
-import { LANGUAGES } from '../lib/lang';
+import { langLabel } from '../lib/lang';
 
 export default function Projects() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -233,7 +233,7 @@ export default function Projects() {
                         key={lang}
                         className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-white/10 dark:text-slate-300"
                       >
-                        {LANGUAGES[lang]?.label ?? lang}
+                        {langLabel(lang)}
                       </span>
                     ))}
                   </div>

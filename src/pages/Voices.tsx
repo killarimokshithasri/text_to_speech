@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, previewUrl, type Library, type Voice } from '../lib/api';
-import { LANGUAGES } from '../lib/lang';
+import { langLabel } from '../lib/lang';
 
 const DRAFT_KEY = 'vm-draft-v1';
 
@@ -169,7 +169,7 @@ export default function VoicesPage() {
                   key={lang}
                   className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300"
                 >
-                  {LANGUAGES[lang]?.label ?? lang}
+                  {langLabel(lang)}
                 </span>
               ))}
             </div>
