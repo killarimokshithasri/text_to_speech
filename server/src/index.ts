@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -58,12 +58,21 @@ const generationLimiter = rateLimit({
 
 app.use('/api', apiLimiter, attachUser);
 
+function commandAvailable(command: string): boolean {
+  try {
+    const result = spawnSync(command, ['-version'], { stdio: 'ignore' });
+    return result.status === 0;
+  } catch {
+    return false;
+  }
+}
+
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     provider: activeProvider().id,
     providerLabel: activeProvider().label,
-    ffmpeg: fs.existsSync(env.ffmpegPath),
+    ffmpeg: commandAvailable(env.ffmpegPath),
     time: new Date().toISOString(),
   });
 });

@@ -8,14 +8,15 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 FROM node:26-alpine
 # The date keys the build cache so this layer installs today's OS fixes; AppJet keeps it current on deploy.
-RUN echo "os-refresh 2026-12-04" && apk upgrade --no-cache
+RUN echo "os-refresh 2026-12-04" && apk upgrade --no-cache && apk add --no-cache ffmpeg
 WORKDIR /app
 COPY --from=build /app ./
 ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
 # IMPORTANT: your server MUST listen on 0.0.0.0 and process.env.PORT.
-RUN mkdir -p /app /home/appjet && chown -R 10001:10001 /app /home/appjet
+RUN mkdir -p /app /app/data /home/appjet && chown -R 10001:10001 /app /home/appjet
 ENV HOME=/home/appjet
+ENV DATA_DIR=/app/data
 USER 10001:10001
 CMD ["npm","start"]
