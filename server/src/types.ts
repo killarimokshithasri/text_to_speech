@@ -68,6 +68,8 @@ export interface JobChunk {
   status: ChunkStatus;
   attempts: number;
   error?: string;
+  /** True when the chunk ends a sentence/paragraph — used for the final gap. */
+  sentenceFinal?: boolean;
   segments: Array<{ text: string; lang: LangCode; pauseAfterMs?: number; emphasis?: boolean }>;
 }
 
