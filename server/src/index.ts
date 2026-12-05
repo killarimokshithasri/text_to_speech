@@ -4,8 +4,8 @@ import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import { attachUser, hashPassword } from './auth';
-import { db, findUserByEmail, newId, persist } from './db';
+import { attachUser, hashPassword, verifyPassword } from './auth';
+import { db, findUserByEmail, findUserByLogin, newId, persist } from './db';
 import { env } from './env';
 import adminRoutes from './routes/admin';
 import audioRoutes from './routes/audio';
@@ -108,22 +108,50 @@ app.use((error: Error, _req: express.Request, res: express.Response, _next: expr
 });
 
 async function seedAdmin(): Promise<void> {
-  if (env.adminEmail && env.adminPassword && !findUserByEmail(env.adminEmail)) {
-    const existing = db.users.length === 0;
-    db.users.push({
-      id: newId('usr'),
-      email: env.adminEmail,
-      name: 'Administrator',
-      passwordHash: await hashPassword(env.adminPassword),
-      role: 'admin',
-      plan: 'premium',
-      authProvider: 'password',
-      createdAt: new Date().toISOString(),
-      avatarColor: '#7a4dff',
-    });
-    persist();
-    console.log(`[seed] administrator ${env.adminEmail} created${existing ? ' (first account)' : ''}`);
+  const username = env.adminUsername;
+  const email = env.adminEmail || `${username}@voice-master.local`;
+  const existing = findUserByLogin(username) || findUserByEmail(email);
+
+  if (existing) {
+    let changed = false;
+    if (existing.role !== 'admin') {
+      existing.role = 'admin';
+      changed = true;
+    }
+    if (!existing.username) {
+      existing.username = username;
+      changed = true;
+    }
+    if (!existing.name) {
+      existing.name = env.adminName;
+      changed = true;
+    }
+    // An explicit ADMIN_PASSWORD saved in Settings always wins over the stored hash.
+    if (
+      process.env.ADMIN_PASSWORD &&
+      !(existing.passwordHash && (await verifyPassword(env.adminPassword, existing.passwordHash)))
+    ) {
+      existing.passwordHash = await hashPassword(env.adminPassword);
+      changed = true;
+    }
+    if (changed) persist();
+    return;
   }
+
+  db.users.push({
+    id: newId('usr'),
+    email,
+    username,
+    name: env.adminName,
+    passwordHash: await hashPassword(env.adminPassword),
+    role: 'admin',
+    plan: 'premium',
+    authProvider: 'password',
+    createdAt: new Date().toISOString(),
+    avatarColor: '#7a4dff',
+  });
+  persist();
+  console.log(`[seed] administrator "${username}" ready`);
 }
 
 const port = Number(process.env.PORT || 3000);

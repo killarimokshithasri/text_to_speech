@@ -10,7 +10,7 @@ import {
   verifyPassword,
   type AuthedRequest,
 } from '../auth';
-import { db, findUserByEmail, findUserById, newId, persist, publicUser } from '../db';
+import { db, findUserByEmail, findUserById, findUserByLogin, newId, persist, publicUser } from '../db';
 import { env, googleOAuthConfigured } from '../env';
 import type { User } from '../types';
 import { quotaFor } from '../quota';
@@ -78,16 +78,17 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || typeof password !== 'string') {
-    res.status(400).json({ error: 'Email and password are required.' });
+    res.status(400).json({ error: 'Email (or username) and password are required.' });
     return;
   }
-  const user = findUserByEmail(email);
+  // Accepts either an email address or a username such as the administrator's "manu".
+  const user = findUserByLogin(email);
   if (!user || !user.passwordHash) {
-    res.status(401).json({ error: 'Email or password is incorrect.' });
+    res.status(401).json({ error: 'Those sign-in details are incorrect.' });
     return;
   }
   if (!(await verifyPassword(password, user.passwordHash))) {
-    res.status(401).json({ error: 'Email or password is incorrect.' });
+    res.status(401).json({ error: 'Those sign-in details are incorrect.' });
     return;
   }
   setAuthCookie(res, signToken(user));
@@ -199,6 +200,66 @@ router.post('/reset', async (req, res) => {
   record.usedAt = new Date().toISOString();
   persist();
   res.json({ ok: true });
+});
+
+// ---- Administrator self-service sign-in details ----
+
+/**
+ * Lets the signed-in administrator rotate their username, display name or password.
+ * The current password is always required so a hijacked session cannot take over
+ * the admin account silently.
+ */
+router.patch('/admin-credentials', requireAuth, async (req: AuthedRequest, res) => {
+  const user = req.user!;
+  if (user.role !== 'admin') {
+    res.status(403).json({ error: 'Administrator access is required.' });
+    return;
+  }
+
+  const { username, name, currentPassword, newPassword } = req.body ?? {};
+  const wantsUsername = typeof username === 'string' && username.trim().length > 0;
+  const wantsName = typeof name === 'string' && name.trim().length > 0;
+  const wantsPassword = typeof newPassword === 'string' && newPassword.length > 0;
+
+  if (!wantsUsername && !wantsName && !wantsPassword) {
+    res.status(400).json({ error: 'Provide a new username, display name or password.' });
+    return;
+  }
+  if (
+    !user.passwordHash ||
+    typeof currentPassword !== 'string' ||
+    !(await verifyPassword(currentPassword, user.passwordHash))
+  ) {
+    res.status(401).json({ error: 'Current password is incorrect.' });
+    return;
+  }
+  if (wantsUsername && !/^[a-z0-9._-]{3,40}$/i.test(username.trim())) {
+    res.status(400).json({
+      error: 'Username must be 3-40 characters using letters, numbers, dot, dash or underscore.',
+    });
+    return;
+  }
+  if (wantsPassword && newPassword.length < 8) {
+    res.status(400).json({ error: 'New password must be at least 8 characters.' });
+    return;
+  }
+
+  if (wantsUsername) {
+    const nextUsername = username.trim().toLowerCase();
+    const taken = findUserByLogin(nextUsername);
+    if (taken && taken.id !== user.id) {
+      res.status(409).json({ error: 'That username is already in use.' });
+      return;
+    }
+    user.username = nextUsername;
+  }
+  if (wantsName) user.name = name.trim().slice(0, 80);
+  if (wantsPassword) {
+    user.passwordHash = await hashPassword(newPassword);
+    user.mustChangePassword = false;
+  }
+  persist();
+  res.json({ user: publicUser(user) });
 });
 
 // ---- Google sign-in (only when GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET exist) ----

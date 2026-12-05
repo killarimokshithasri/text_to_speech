@@ -78,6 +78,10 @@ router.patch('/users/:id', (req: AuthedRequest, res) => {
     return;
   }
   const { plan, role } = req.body ?? {};
+  if (role && user.id === req.user!.id && role !== 'admin') {
+    res.status(400).json({ error: 'You cannot remove the administrator role from your own account.' });
+    return;
+  }
   if (plan === 'free' || plan === 'premium') user.plan = plan;
   if (role === 'user' || role === 'admin') user.role = role;
   persist();
