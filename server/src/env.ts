@@ -47,8 +47,13 @@ export const env = {
   googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET?.trim() || '',
 
+  // Administrator bootstrap. ADMIN_USERNAME is the sign-in name (default "manu"),
+  // ADMIN_NAME the display name, ADMIN_EMAIL an optional email alias for the same
+  // account and ADMIN_PASSWORD the password. Values saved in Settings always win.
   adminEmail: process.env.ADMIN_EMAIL?.trim().toLowerCase() || '',
-  adminPassword: process.env.ADMIN_PASSWORD || '',
+  adminUsername: (process.env.ADMIN_USERNAME?.trim() || 'manu').toLowerCase(),
+  adminName: process.env.ADMIN_NAME?.trim() || 'Manu',
+  adminPassword: process.env.ADMIN_PASSWORD || 'mokshitha@123',
   allowGuest: (process.env.ALLOW_GUEST ?? 'true').toLowerCase() !== 'false',
 
   ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',

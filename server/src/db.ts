@@ -128,10 +128,20 @@ export function findUserByEmail(email: string) {
   return db.users.find((user) => user.email.toLowerCase() === normalized);
 }
 
-export function publicUser(user: { id: string; email: string; name: string; role: string; plan: string; createdAt: string; avatarColor: string; authProvider: string; mustChangePassword?: boolean }) {
+export function findUserByLogin(identifier: string) {
+  const normalized = identifier.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return db.users.find(
+    (user) =>
+      user.email.toLowerCase() === normalized || (user.username ?? '').toLowerCase() === normalized,
+  );
+}
+
+export function publicUser(user: { id: string; email: string; username?: string; name: string; role: string; plan: string; createdAt: string; avatarColor: string; authProvider: string; mustChangePassword?: boolean }) {
   return {
     id: user.id,
     email: user.email,
+    username: user.username ?? null,
     name: user.name,
     role: user.role,
     plan: user.plan,

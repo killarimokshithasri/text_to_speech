@@ -6,6 +6,8 @@ export type Role = 'user' | 'admin';
 export interface User {
   id: string;
   email: string;
+  /** Optional sign-in name; the seeded administrator signs in as "manu". */
+  username?: string;
   name: string;
   passwordHash: string;
   role: Role;
