@@ -128,14 +128,16 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
             {mode !== 'reset' && (
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Email</span>
+                <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {mode === 'login' ? 'Email or username' : 'Email'}
+                </span>
                 <input
-                  type="email"
+                  type={mode === 'login' ? 'text' : 'email'}
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
+                  placeholder={mode === 'login' ? 'you@example.com or your username' : 'you@example.com'}
+                  autoComplete={mode === 'login' ? 'username' : 'email'}
                   className="field field-dark"
                 />
               </label>

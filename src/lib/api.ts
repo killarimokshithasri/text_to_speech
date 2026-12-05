@@ -3,6 +3,7 @@ export type LangCode = 'te' | 'en' | 'hi' | 'ta' | 'kn' | 'ml' | 'other';
 export interface SessionUser {
   id: string;
   email: string;
+  username: string | null;
   name: string;
   role: 'user' | 'admin';
   plan: 'free' | 'premium';
@@ -219,6 +220,12 @@ export const api = {
   forgot: (email: string) => post<{ ok: boolean; message: string; resetToken?: string }>('/auth/forgot', { email }),
   reset: (token: string, password: string) => post<{ ok: boolean }>('/auth/reset', { token, password }),
   updateProfile: (body: { name?: string }) => patch<{ user: SessionUser }>('/me', body),
+  updateAdminCredentials: (body: {
+    username?: string;
+    name?: string;
+    currentPassword: string;
+    newPassword?: string;
+  }) => patch<{ user: SessionUser }>('/auth/admin-credentials', body),
   changePassword: (currentPassword: string, newPassword: string) =>
     post<{ ok: boolean }>('/me/password', { currentPassword, newPassword }),
   usage: () =>
