@@ -15,6 +15,17 @@ import { concatWavs, makeSilence, masterAudio, processClip } from './ffmpeg';
 const PITCH_SEMITONES: Record<PitchMode, number> = { low: -2.5, normal: 0, high: 2.5 };
 const PAUSE_BASE_MS: Record<PauseMode, number> = { short: 150, normal: 320, long: 560 };
 
+/**
+ * How many chunks are synthesised at the same time. Long narration is split
+ * into many chunks; rendering them in parallel is what keeps a 100k-character
+ * script quick instead of serial. Kept small because the container has 1 vCPU
+ * and each clip runs an ffmpeg pass.
+ */
+const CHUNK_CONCURRENCY = Math.max(
+  1,
+  Math.min(6, Number(process.env.TTS_CONCURRENCY ?? 3) || 3),
+);
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -158,24 +169,29 @@ export async function renderJob(jobId: string): Promise<void> {
   }
 
   const warnings: string[] = [...job.warnings];
-  const silenceCache = new Map<number, string>();
+  // Promise-based so parallel chunks never write the same silence file twice.
+  const silenceCache = new Map<number, Promise<string>>();
 
-  const silenceFor = async (ms: number): Promise<string> => {
+  const silenceFor = (ms: number): Promise<string> => {
     const rounded = Math.round(ms / 10) * 10;
     const cached = silenceCache.get(rounded);
-    if (cached && fs.existsSync(cached)) return cached;
-    const file = path.join(workDir, `silence-${rounded}.wav`);
-    await makeSilence(file, rounded);
-    silenceCache.set(rounded, file);
-    return file;
+    if (cached) return cached;
+    const promise = (async () => {
+      const file = path.join(workDir, `silence-${rounded}.wav`);
+      if (!fs.existsSync(file)) await makeSilence(file, rounded);
+      return file;
+    })();
+    silenceCache.set(rounded, promise);
+    return promise;
   };
 
   let completed = job.chunks.filter((chunk) => chunk.status === 'done').length;
 
-  for (const chunk of job.chunks) {
-    if (chunk.status === 'done' && fs.existsSync(path.join(workDir, `chunk-${chunk.index}.wav`))) {
-      continue;
-    }
+  const queue = job.chunks.filter(
+    (chunk) => !(chunk.status === 'done' && fs.existsSync(path.join(workDir, `chunk-${chunk.index}.wav`))),
+  );
+
+  const renderChunk = async (chunk: JobChunk): Promise<void> => {
     chunk.status = 'running';
     chunk.error = undefined;
     persist();
@@ -252,7 +268,16 @@ export async function renderJob(jobId: string): Promise<void> {
     job.progress = Math.min(92, Math.round((completed / Math.max(1, job.totalChunks)) * 90));
     job.warnings = warnings;
     persist();
-  }
+  };
+
+  const worker = async (): Promise<void> => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      await renderChunk(next);
+    }
+  };
+
+  const workerCount = Math.max(1, Math.min(CHUNK_CONCURRENCY, queue.length));
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
   const failed = job.chunks.filter((chunk) => chunk.status === 'failed');
   if (failed.length > 0) {
