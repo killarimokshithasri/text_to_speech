@@ -40,7 +40,14 @@ interface ChunkPlan {
  * Otherwise every language run gets its own native voice and the clips are
  * stitched with matched loudness and controlled pauses.
  */
-function planChunk(chunk: JobChunk, provider: TtsProvider, voices: TtsVoice[], primaryVoiceId: string, languageVoices: Record<string, string | undefined>): ChunkPlan {
+function planChunk(
+  chunk: JobChunk,
+  provider: TtsProvider,
+  voices: TtsVoice[],
+  primaryVoiceId: string,
+  languageVoices: Record<string, string | undefined>,
+  forceLanguageVoices = false,
+): ChunkPlan {
   const warnings: string[] = [];
   const segments = chunk.segments.filter((segment) => segment.text.trim().length > 0);
   const languages = Array.from(new Set(segments.map((segment) => segment.lang)));
@@ -48,7 +55,7 @@ function planChunk(chunk: JobChunk, provider: TtsProvider, voices: TtsVoice[], p
   const uniformEmphasis = segments.every((segment) => Boolean(segment.emphasis)) || segments.every((segment) => !segment.emphasis);
   const noExplicitPause = segments.every((segment) => !segment.pauseAfterMs);
 
-  if (provider.capabilities.mixedInOneRequest && noExplicitPause && uniformEmphasis && segments.length > 1) {
+  if (!forceLanguageVoices && provider.capabilities.mixedInOneRequest && noExplicitPause && uniformEmphasis && segments.length > 1) {
     const bilingual = voices.find((voice) => languages.every((lang) => voice.languages.includes(lang)));
     if (bilingual) {
       return { single: bilingual, parts: [], warnings };
@@ -174,7 +181,14 @@ export async function renderJob(jobId: string): Promise<void> {
     persist();
 
     try {
-      const plan = planChunk(chunk, provider, voices, settings.primaryVoiceId, settings.languageVoices as Record<string, string | undefined>);
+      const plan = planChunk(
+        chunk,
+        provider,
+        voices,
+        settings.primaryVoiceId,
+        settings.languageVoices as Record<string, string | undefined>,
+        settings.forceLanguageVoices === true,
+      );
       for (const warning of plan.warnings) uniquePush(warnings, warning);
 
       const clips: string[] = [];

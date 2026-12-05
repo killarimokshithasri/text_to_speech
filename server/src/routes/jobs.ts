@@ -26,10 +26,19 @@ const settingsSchema = z.object({
   pause: z.enum(['short', 'normal', 'long']).default('normal'),
   style: z.enum(['natural', 'conversational', 'professional', 'storytelling', 'educational', 'news']).default('natural'),
   normalize: z.boolean().default(true),
+  forceLanguageVoices: z.boolean().default(false),
+});
+
+const partSchema = z.object({
+  text: z.string().max(60000),
+  lang: z.enum(['te', 'en', 'hi', 'ta', 'kn', 'ml']),
+  voiceId: z.string().max(200).optional(),
 });
 
 const createSchema = z.object({
-  text: z.string().min(1).max(60000),
+  text: z.string().max(60000).optional(),
+  /** Separate Telugu/English inputs, each spoken with its own voice, in order. */
+  parts: z.array(partSchema).max(6).optional(),
   title: z.string().max(160).optional(),
   projectId: z.string().max(120).optional(),
   folderId: z.string().max(120).nullable().optional(),
@@ -92,8 +101,24 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
     res.status(400).json({ error: 'Invalid generation request.', details: parsed.error.issues.slice(0, 5) });
     return;
   }
-  const { text, title, projectId, folderId, usePronunciation } = parsed.data;
-  const settings = parsed.data.settings as VoiceSettings;
+  const { title, projectId, folderId, usePronunciation } = parsed.data;
+  const parts = (parsed.data.parts ?? []).filter((part) => part.text.trim().length > 0);
+  const text = parts.length
+    ? parts.map((part) => part.text.trim()).join('\n\n')
+    : (parsed.data.text ?? '');
+  let settings = parsed.data.settings as VoiceSettings;
+  if (parts.length) {
+    const languageVoices: Record<string, string> = { ...settings.languageVoices };
+    for (const part of parts) {
+      if (part.voiceId) languageVoices[part.lang] = part.voiceId;
+    }
+    settings = {
+      ...settings,
+      languageVoices,
+      primaryVoiceId: settings.primaryVoiceId || parts[0].voiceId || '',
+      forceLanguageVoices: true,
+    };
+  }
 
   const plain = stripControlTokens(text);
   if (!plain.trim()) {
