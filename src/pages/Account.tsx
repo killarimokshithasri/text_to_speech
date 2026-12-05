@@ -11,6 +11,11 @@ export default function Account() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adminUsername, setAdminUsername] = useState(user?.username ?? '');
+  const [adminCurrent, setAdminCurrent] = useState('');
+  const [adminNew, setAdminNew] = useState('');
+  const [adminMessage, setAdminMessage] = useState<string | null>(null);
+  const [adminError, setAdminError] = useState<string | null>(null);
   const [usage, setUsage] = useState<{
     quota: Quota;
     totals: { characters: number; generations: number; audioMinutes: number };
@@ -57,6 +62,28 @@ export default function Account() {
     }
   }
 
+  async function saveAdmin(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setAdminError(null);
+    setAdminMessage(null);
+    try {
+      const data = await api.updateAdminCredentials({
+        username: adminUsername.trim() || undefined,
+        currentPassword: adminCurrent,
+        newPassword: adminNew ? adminNew : undefined,
+      });
+      setUser(data.user);
+      setAdminCurrent('');
+      setAdminNew('');
+      setAdminMessage('Administrator sign-in details updated.');
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'Could not update the administrator details.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!user) return null;
   const live = quota;
 
@@ -67,6 +94,7 @@ export default function Account() {
           Account
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {user.username ? `${user.username} · ` : ''}
           {user.email} · {user.authProvider === 'google' ? 'Google sign-in' : user.authProvider === 'guest' ? 'Guest session' : 'Email & password'}
         </p>
       </div>
@@ -142,6 +170,65 @@ export default function Account() {
           </div>
         )}
       </div>
+
+      {user.role === 'admin' && (
+        <form onSubmit={saveAdmin} className="card-surface p-5">
+          <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+            Administrator sign-in
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            This account opens the admin dashboard. The username works in the sign-in form in place of an email.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Username
+              <input
+                value={adminUsername}
+                onChange={(event) => setAdminUsername(event.target.value)}
+                className="field mt-1 text-sm"
+                autoComplete="username"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Current password
+              <input
+                type="password"
+                value={adminCurrent}
+                onChange={(event) => setAdminCurrent(event.target.value)}
+                className="field mt-1 text-sm"
+                autoComplete="current-password"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 sm:col-span-2">
+              New password (optional)
+              <input
+                type="password"
+                value={adminNew}
+                onChange={(event) => setAdminNew(event.target.value)}
+                className="field mt-1 text-sm"
+                autoComplete="new-password"
+              />
+            </label>
+          </div>
+          {(adminMessage || adminError) && (
+            <p
+              className={`mt-3 rounded-xl px-3 py-2 text-xs ${
+                adminError
+                  ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300'
+                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+              }`}
+            >
+              {adminError ?? adminMessage}
+            </p>
+          )}
+          <button type="submit" disabled={busy || !adminCurrent} className="btn-primary mt-4 py-2.5 text-sm">
+            Save administrator details
+          </button>
+          <p className="mt-3 text-[11px] text-slate-400">
+            Settings values (ADMIN_USERNAME, ADMIN_PASSWORD) override these when provided.
+          </p>
+        </form>
+      )}
 
       <div className="card-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
