@@ -266,17 +266,16 @@ export default function Studio() {
     setNotice(null);
     setGenerating(true);
     setJob(null);
-    const parts =
-      mode === 'bilingual'
-        ? [
-            teluguText.trim()
-              ? { text: teluguText.trim(), lang: 'te' as const, voiceId: teluguVoiceId || undefined }
-              : null,
-            englishText.trim()
-              ? { text: englishText.trim(), lang: 'en' as const, voiceId: englishVoiceId || undefined }
-              : null,
-          ].filter((part): part is { text: string; lang: 'te' | 'en'; voiceId?: string } => part !== null)
-        : undefined;
+    const parts: Array<{ text: string; lang: 'te' | 'en'; voiceId?: string }> = [];
+    if (mode === 'bilingual') {
+      if (teluguText.trim()) {
+        parts.push({ text: teluguText.trim(), lang: 'te', voiceId: teluguVoiceId || undefined });
+      }
+      if (englishText.trim()) {
+        parts.push({ text: englishText.trim(), lang: 'en', voiceId: englishVoiceId || undefined });
+      }
+    }
+    const generateParts = parts.length ? parts : undefined;
     const generateSettings =
       mode === 'bilingual'
         ? {
@@ -288,7 +287,7 @@ export default function Studio() {
     try {
       const data = await api.generate({
         text: sourceText,
-        parts,
+        parts: generateParts,
         title: title.trim() || undefined,
         settings: generateSettings,
         usePronunciation,
