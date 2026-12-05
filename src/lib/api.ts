@@ -101,6 +101,7 @@ export type VoiceStyle =
 export interface VoiceSettings {
   primaryVoiceId: string;
   languageVoices: Partial<Record<LangCode, string>>;
+  forceLanguageVoices?: boolean;
   speed: number;
   pitch: 'low' | 'normal' | 'high';
   volume: number;
@@ -237,6 +238,7 @@ export const api = {
   library: () => request<Library>('/voices'),
   generate: (body: {
     text: string;
+    parts?: Array<{ text: string; lang: LangCode; voiceId?: string }>;
     title?: string;
     projectId?: string;
     folderId?: string | null;

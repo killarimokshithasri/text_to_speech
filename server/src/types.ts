@@ -40,6 +40,8 @@ export interface VoiceSettings {
   primaryVoiceId: string;
   /** Per-language voice overrides — this is what makes mixed text sound right. */
   languageVoices: Partial<Record<LangCode, string>>;
+  /** Keep the per-language voices even when one multilingual voice could cover the chunk. */
+  forceLanguageVoices?: boolean;
   speed: number;
   pitch: PitchMode;
   volume: number;
