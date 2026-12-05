@@ -30,13 +30,13 @@ const settingsSchema = z.object({
 });
 
 const partSchema = z.object({
-  text: z.string().max(60000),
+  text: z.string().max(200000),
   lang: z.enum(['te', 'en', 'hi', 'ta', 'kn', 'ml']),
   voiceId: z.string().max(200).optional(),
 });
 
 const createSchema = z.object({
-  text: z.string().max(60000).optional(),
+  text: z.string().max(200000).optional(),
   /** Separate Telugu/English inputs, each spoken with its own voice, in order. */
   parts: z.array(partSchema).max(6).optional(),
   title: z.string().max(160).optional(),
@@ -176,7 +176,8 @@ router.post('/', requireAuth, async (req: AuthedRequest, res) => {
     return;
   }
 
-  const maxChars = Math.max(400, Math.min(provider.maxCharsPerRequest, quota.charsPerGeneration, 1600));
+  // Chunk size: bigger chunks mean fewer requests and faster long-form jobs.
+  const maxChars = Math.max(400, Math.min(provider.maxCharsPerRequest, quota.charsPerGeneration, 3000));
   const segments = segmentText(adjustedText);
   const chunks = chunkSegments(segments, maxChars);
   if (!chunks.length) {
