@@ -77,6 +77,7 @@ export default function Studio() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [lastText, setLastText] = useState<{ single: string; te: string; en: string; title: string } | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const previewAudio = useRef<HTMLAudioElement | null>(null);
@@ -192,7 +193,7 @@ export default function Studio() {
     (jobId: string) => {
       stopPolling();
       void poll(jobId);
-      pollTimer.current = window.setInterval(() => void poll(jobId), 1400);
+      pollTimer.current = window.setInterval(() => void poll(jobId), 900);
     },
     [poll, stopPolling],
   );
@@ -363,6 +364,37 @@ export default function Studio() {
     reader.readAsText(file);
   }
 
+  /**
+   * Clear the editor for the next script immediately, without touching the
+   * chosen voice, language and audio settings. The outgoing text is kept so a
+   * mis-click never loses work.
+   */
+  function startNewText() {
+    if (text.trim() || teluguText.trim() || englishText.trim() || title.trim()) {
+      setLastText({ single: text, te: teluguText, en: englishText, title });
+    }
+    stopPolling();
+    setGenerating(false);
+    setText('');
+    setTeluguText('');
+    setEnglishText('');
+    setTitle('');
+    setJob(null);
+    setError(null);
+    setNotice('Ready for the next text — paste or type it, then press Generate audio.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function restoreLastText() {
+    if (!lastText) return;
+    setText(lastText.single);
+    setTeluguText(lastText.te);
+    setEnglishText(lastText.en);
+    setTitle(lastText.title);
+    setLastText(null);
+    setNotice('Previous text restored.');
+  }
+
   async function copyText() {
     try {
       await navigator.clipboard.writeText(text);
@@ -465,10 +497,15 @@ export default function Studio() {
                 <button type="button" onClick={copyText} className="toolbar-btn">
                   {copied ? 'Copied' : 'Copy'}
                 </button>
+                <button type="button" onClick={startNewText} className="toolbar-btn" title="Start another text right away">
+                  New text
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setText('');
+                    setTeluguText('');
+                    setEnglishText('');
                     setJob(null);
                     setNotice(null);
                     setError(null);
@@ -948,8 +985,13 @@ export default function Studio() {
             </div>
           )}
           {notice && !error && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-              {notice}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+              <span>{notice}</span>
+              {lastText && (
+                <button type="button" onClick={restoreLastText} className="text-xs font-semibold underline underline-offset-2">
+                  Restore previous text
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -1027,6 +1069,11 @@ export default function Studio() {
               {jobRunning && (
                 <button type="button" onClick={handleCancel} className="btn-ghost py-2 text-xs">
                   Cancel
+                </button>
+              )}
+              {job.status === 'completed' && (
+                <button type="button" onClick={startNewText} className="btn-primary py-2 text-xs">
+                  New text
                 </button>
               )}
               {job.status === 'completed' && job.projectId && (
