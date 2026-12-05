@@ -481,13 +481,111 @@ export default function Studio() {
               </div>
             </div>
 
-            <textarea
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="ఇక్కడ మీ text రాయండి… / Type or paste your Telugu, English or mixed text here."
-              spellCheck={false}
-              className="h-[320px] w-full resize-y bg-transparent px-5 py-4 text-[15px] leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 sm:h-[380px] dark:text-slate-100"
-            />
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200/70 px-4 py-2.5 dark:border-white/10">
+              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Input
+              </span>
+              <button
+                type="button"
+                onClick={() => setMode('single')}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  mode === 'single'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'
+                }`}
+              >
+                One text (mixed)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('bilingual')}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  mode === 'bilingual'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300'
+                }`}
+              >
+                తెలుగు + English boxes
+              </button>
+            </div>
+
+            {mode === 'single' ? (
+              <textarea
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="ఇక్కడ మీ text రాయండి… / Type or paste your Telugu, English or mixed text here."
+                spellCheck={false}
+                className="h-[320px] w-full resize-y bg-transparent px-5 py-4 text-[15px] leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 sm:h-[380px] dark:text-slate-100"
+              />
+            ) : (
+              <div className="grid gap-3 p-4">
+                <div>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      తెలుగు text · Telugu voice
+                    </span>
+                    <select
+                      value={teluguVoiceId}
+                      onChange={(event) => setTeluguVoiceId(event.target.value)}
+                      className="field w-auto max-w-[220px] py-1 text-[11px]"
+                    >
+                      <option value="">Auto Telugu voice</option>
+                      {teluguVoices.map((voice) => (
+                        <option key={voice.id} value={voice.id}>
+                          {voice.displayName} · {voice.accent}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <textarea
+                    value={teluguText}
+                    onChange={(event) => setTeluguText(event.target.value)}
+                    placeholder="ఇక్కడ తెలుగు text రాయండి… ఉదా: నమస్కారం అందరికీ! ఈరోజు మనం కొత్త విషయాలు నేర్చుకోబోతున్నాం."
+                    spellCheck={false}
+                    className="h-[150px] w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-[15px] leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {teluguText.length.toLocaleString()} characters · spoken by the Telugu voice
+                  </p>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      English text · English voice
+                    </span>
+                    <select
+                      value={englishVoiceId}
+                      onChange={(event) => setEnglishVoiceId(event.target.value)}
+                      className="field w-auto max-w-[220px] py-1 text-[11px]"
+                    >
+                      <option value="">Auto English voice</option>
+                      {englishVoices.map((voice) => (
+                        <option key={voice.id} value={voice.id}>
+                          {voice.displayName} · {voice.accent}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <textarea
+                    value={englishText}
+                    onChange={(event) => setEnglishText(event.target.value)}
+                    placeholder="Type the English part here. Example: Welcome to our English learning platform."
+                    spellCheck={false}
+                    className="h-[150px] w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-[15px] leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-100"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {englishText.length.toLocaleString()} characters · spoken by the English voice
+                  </p>
+                </div>
+
+                <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500 dark:bg-white/5 dark:text-slate-400">
+                  Both boxes become <strong className="font-semibold">one audio file</strong>: the Telugu part first
+                  with the Telugu voice, then the English part with the English voice. Your words are never translated
+                  or rewritten — only spoken. Leave a box empty to generate just one language.
+                </p>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200/70 px-4 py-3 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
               <span><strong className="font-semibold text-slate-700 dark:text-slate-200">{stats.characters.toLocaleString()}</strong> chars</span>
@@ -821,7 +919,7 @@ export default function Studio() {
             <button
               type="button"
               onClick={handleGenerate}
-              disabled={generating || !text.trim() || overLimit}
+              disabled={generating || !activeText.trim() || overLimit}
               className="btn-primary w-full py-3 text-sm"
             >
               {generating ? 'Generating audio…' : 'Generate audio'}
@@ -835,7 +933,7 @@ export default function Studio() {
             <button
               type="button"
               onClick={handleSaveProject}
-              disabled={saving || !text.trim()}
+              disabled={saving || !activeText.trim()}
               className="btn-ghost mt-2 w-full py-2.5 text-xs"
             >
               {saving ? 'Saving…' : 'Save draft to projects'}
@@ -949,6 +1047,33 @@ export default function Studio() {
               voiceLabel={job.voiceLabel}
               onRegenerate={handleGenerate}
             />
+          )}
+
+          {job.status === 'completed' && job.audio && (
+            <div className="card-surface p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                  Download audio
+                </h2>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {formatDuration(job.audio.durationSec)} · {(job.audio.sampleRate / 1000).toFixed(1)} kHz
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {job.audio.formats.map((format) => (
+                  <a
+                    key={format}
+                    href={downloadUrl(job.audio!.id, format)}
+                    className="btn-primary px-4 py-2.5 text-xs"
+                  >
+                    Download {format.toUpperCase()}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-400">
+                Saved as “{job.title}”. MP3 plays everywhere, WAV is uncompressed, M4A is the smallest file.
+              </p>
+            </div>
           )}
         </section>
       )}
