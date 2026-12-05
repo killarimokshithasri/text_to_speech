@@ -4,6 +4,7 @@ import { useSession } from '../App';
 import AudioPlayer from '../components/AudioPlayer';
 import {
   api,
+  downloadUrl,
   formatDuration,
   previewUrl,
   ApiError,
@@ -61,6 +62,11 @@ export default function Studio() {
   const [library, setLibrary] = useState<Library | null>(null);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [mode, setMode] = useState<'single' | 'bilingual'>('single');
+  const [teluguText, setTeluguText] = useState('');
+  const [englishText, setEnglishText] = useState('');
+  const [teluguVoiceId, setTeluguVoiceId] = useState('');
+  const [englishVoiceId, setEnglishVoiceId] = useState('');
   const [title, setTitle] = useState('');
   const [settings, setSettings] = useState<VoiceSettings>(defaultSettings);
   const [usePronunciation, setUsePronunciation] = useState(true);
@@ -76,9 +82,15 @@ export default function Studio() {
   const previewAudio = useRef<HTMLAudioElement | null>(null);
   const pollTimer = useRef<number | null>(null);
 
-  const detection = useMemo(() => detectLanguages(text), [text]);
-  const stats = useMemo(() => textStats(text), [text]);
-  const estimate = useMemo(() => estimateDurationSeconds(text, settings.speed), [text, settings.speed]);
+  const bilingualText = useMemo(
+    () => [teluguText.trim(), englishText.trim()].filter(Boolean).join('\n\n'),
+    [teluguText, englishText],
+  );
+  const activeText = mode === 'bilingual' ? bilingualText : text;
+
+  const detection = useMemo(() => detectLanguages(activeText), [activeText]);
+  const stats = useMemo(() => textStats(activeText), [activeText]);
+  const estimate = useMemo(() => estimateDurationSeconds(activeText, settings.speed), [activeText, settings.speed]);
 
   // ---------- load provider library ----------
   useEffect(() => {
@@ -89,6 +101,12 @@ export default function Studio() {
         if (cancelled) return;
         setLibrary(data);
         setLibraryError(null);
+        setTeluguVoiceId(
+          (prev) => prev || (data.voices.find((voice) => voice.languages.includes('te'))?.id ?? ''),
+        );
+        setEnglishVoiceId(
+          (prev) => prev || (data.voices.find((voice) => voice.languages.includes('en'))?.id ?? ''),
+        );
         setSettings((prev) => {
           if (prev.primaryVoiceId) return prev;
           const preferred =
@@ -199,6 +217,15 @@ export default function Studio() {
     ].filter((group) => group.voices.length > 0);
   }, [library]);
 
+  const teluguVoices = useMemo(
+    () => (library?.voices ?? []).filter((voice) => voice.languages.includes('te')),
+    [library],
+  );
+  const englishVoices = useMemo(
+    () => (library?.voices ?? []).filter((voice) => voice.languages.includes('en')),
+    [library],
+  );
+
   const primaryVoice = useMemo(
     () => library?.voices.find((voice) => voice.id === settings.primaryVoiceId) ?? null,
     [library, settings.primaryVoiceId],
@@ -218,15 +245,20 @@ export default function Studio() {
   }
 
   async function handleGenerate() {
-    if (!text.trim()) {
-      setError('Add some text before generating audio.');
+    const sourceText = mode === 'bilingual' ? bilingualText : text;
+    if (!sourceText.trim()) {
+      setError(
+        mode === 'bilingual'
+          ? 'Add Telugu text, English text, or both before generating audio.'
+          : 'Add some text before generating audio.',
+      );
       return;
     }
     if (overLimit) {
       setError(`This text is ${stats.characters.toLocaleString()} characters. Your plan allows ${charLimit.toLocaleString()} per generation.`);
       return;
     }
-    if (!settings.primaryVoiceId) {
+    if (mode === 'single' && !settings.primaryVoiceId) {
       setError('Select a voice first.');
       return;
     }
@@ -234,11 +266,31 @@ export default function Studio() {
     setNotice(null);
     setGenerating(true);
     setJob(null);
+    const parts =
+      mode === 'bilingual'
+        ? [
+            teluguText.trim()
+              ? { text: teluguText.trim(), lang: 'te' as const, voiceId: teluguVoiceId || undefined }
+              : null,
+            englishText.trim()
+              ? { text: englishText.trim(), lang: 'en' as const, voiceId: englishVoiceId || undefined }
+              : null,
+          ].filter((part): part is { text: string; lang: 'te' | 'en'; voiceId?: string } => part !== null)
+        : undefined;
+    const generateSettings =
+      mode === 'bilingual'
+        ? {
+            ...settings,
+            primaryVoiceId: teluguVoiceId || englishVoiceId || settings.primaryVoiceId,
+            forceLanguageVoices: true,
+          }
+        : settings;
     try {
       const data = await api.generate({
-        text,
+        text: sourceText,
+        parts,
         title: title.trim() || undefined,
-        settings,
+        settings: generateSettings,
         usePronunciation,
       });
       setJob(data.job);
@@ -277,7 +329,7 @@ export default function Studio() {
   }
 
   async function handleSaveProject() {
-    if (!text.trim()) {
+    if (!activeText.trim()) {
       setError('There is nothing to save yet.');
       return;
     }
@@ -286,7 +338,7 @@ export default function Studio() {
     try {
       const data = await api.createProject({
         title: title.trim() || undefined,
-        text,
+        text: activeText,
         settings,
       });
       navigate(`/projects/${data.project.id}`);
